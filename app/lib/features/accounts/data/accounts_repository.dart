@@ -46,6 +46,9 @@ class AccountsRepository {
     required String name,
     required String type,
     double initialBalance = 0,
+    double? creditLimit,
+    int? billingDay,
+    int? dueDay,
   }) async {
     if (SupabaseConfig.demoMode) {
       final store = _ref.read(demoStoreProvider);
@@ -58,6 +61,9 @@ class AccountsRepository {
           type: type,
           balance: initialBalance,
           isActive: true,
+          creditLimit: creditLimit,
+          billingDay: billingDay,
+          dueDay: dueDay,
         ),
       );
       return id;
@@ -75,6 +81,9 @@ class AccountsRepository {
         'p_accountname': name.trim(),
         'p_accounttype': type,
         'p_balance': initialBalance,
+        'p_creditlimit': creditLimit,
+        'p_billingday': billingDay,
+        'p_dueday': dueDay,
       },
     );
   }
@@ -84,6 +93,9 @@ class AccountsRepository {
     required String name,
     required String type,
     double? balance,
+    double? creditLimit,
+    int? billingDay,
+    int? dueDay,
   }) async {
     if (SupabaseConfig.demoMode) {
       final store = _ref.read(demoStoreProvider);
@@ -97,6 +109,9 @@ class AccountsRepository {
           type: type,
           balance: balance ?? a.balance,
           isActive: a.isActive,
+          creditLimit: type == 'credit_card' ? creditLimit : null,
+          billingDay: type == 'credit_card' ? billingDay : null,
+          dueDay: type == 'credit_card' ? dueDay : null,
         );
       }
       return;
@@ -113,7 +128,10 @@ class AccountsRepository {
         'p_accountid': accountId,
         'p_accountname': name.trim(),
         'p_accounttype': type,
-        if (balance != null) 'p_balance': balance,
+        'p_balance': balance,
+        'p_creditlimit': type == 'credit_card' ? creditLimit : null,
+        'p_billingday': type == 'credit_card' ? billingDay : null,
+        'p_dueday': type == 'credit_card' ? dueDay : null,
       },
     );
   }

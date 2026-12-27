@@ -199,6 +199,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   },
                 ),
               ListTile(
+                leading: const Icon(Icons.credit_card_outlined),
+                title: const Text('Credit Cards & EMIs'),
+                subtitle: const Text('Limits, billing dates & EMIs'),
+                onTap: () {
+                  Navigator.pop(context);
+                  context.push('/credit-cards');
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.flight_takeoff_outlined),
                 title: const Text('Trips'),
                 subtitle: const Text('Group trips & split expenses'),

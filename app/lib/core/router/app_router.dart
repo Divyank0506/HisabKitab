@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/credit_cards/presentation/credit_cards_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/investments/presentation/investments_screen.dart';
 import '../../features/person_ledger/presentation/person_ledger_screen.dart';
@@ -68,6 +69,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/credit-cards',
+        builder: (context, state) => const CreditCardsScreen(),
       ),
       GoRoute(
         path: '/trips',

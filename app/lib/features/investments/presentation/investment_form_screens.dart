@@ -321,6 +321,7 @@ class _InvestmentLotFormScreenState
   String _txType = 'buy';
   late int _accountId;
   DateTime _occurredAt = DateTime.now();
+  bool _adjustBalance = true;
   bool _saving = false;
 
   @override
@@ -379,6 +380,7 @@ class _InvestmentLotFormScreenState
             charges: _txType == 'dividend' ? 0 : charges,
             occurredAt: _occurredAt,
             note: _noteCtrl.text,
+            adjustBalance: _adjustBalance,
           );
       ref.invalidate(accountsProvider);
       ref.invalidate(investmentSummariesProvider);
@@ -546,6 +548,24 @@ class _InvestmentLotFormScreenState
                       setState(() => _occurredAt = picked);
                     }
                   },
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: SwitchListTile(
+                  secondary: Icon(
+                    _adjustBalance
+                        ? Icons.account_balance_wallet_outlined
+                        : Icons.history_outlined,
+                  ),
+                  title: const Text('Adjust Account Balance'),
+                  subtitle: Text(
+                    _adjustBalance
+                        ? 'Updates your live account balance'
+                        : 'Record only — keeps current balance unchanged',
+                  ),
+                  value: _adjustBalance,
+                  onChanged: (v) => setState(() => _adjustBalance = v),
                 ),
               ),
               const SizedBox(height: 16),

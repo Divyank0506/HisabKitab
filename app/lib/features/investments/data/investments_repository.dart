@@ -127,6 +127,7 @@ class InvestmentsRepository {
     double charges = 0,
     required DateTime occurredAt,
     String? note,
+    bool adjustBalance = true,
   }) async {
     if (SupabaseConfig.demoMode) {
       final store = _ref.read(demoStoreProvider);
@@ -147,7 +148,9 @@ class InvestmentsRepository {
           note: note?.trim(),
         ),
       );
-      store.adjustAccountBalance(accountId, txType == 'buy' ? -total : total);
+      if (adjustBalance) {
+        store.adjustAccountBalance(accountId, txType == 'buy' ? -total : total);
+      }
       return id;
     }
     final client = _client;
@@ -168,6 +171,7 @@ class InvestmentsRepository {
         'p_charges': charges,
         'p_occurredat': occurredAt.toUtc().toIso8601String(),
         'p_note': note?.trim(),
+        'p_adjustbalance': adjustBalance,
       },
     );
   }

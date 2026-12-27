@@ -10,6 +10,8 @@ import '../../../core/utils/form_helpers.dart';
 import '../../../core/widgets/app_filter_chips.dart';
 import '../../accounts/data/accounts_repository.dart';
 import '../../accounts/domain/account_model.dart';
+import '../../investments/data/investments_repository.dart';
+import '../../person_ledger/data/person_ledger_repository.dart';
 import '../data/transactions_repository.dart';
 import '../domain/category_model.dart';
 import '../domain/transaction_model.dart';
@@ -101,11 +103,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   accountMap,
                 ),
               ),
-            TextButton.icon(
-              onPressed: () => _showAddAccountDialog(context, accounts),
+            IconButton(
+              tooltip: 'Manage Accounts',
               icon: const Icon(Icons.account_balance_wallet_outlined),
-              label: const Text('Add Account'),
+              onPressed: () => _showAccountsSheet(context, accounts),
             ),
+            const SizedBox(width: 4),
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -128,31 +131,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ),
         body: Column(
           children: [
-            if (accounts.isNotEmpty)
-              SizedBox(
-                height: 104,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  itemCount: accounts.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final acc = accounts[index];
-                    final isSelected = _selectedAccountId == acc.id;
-                    return _AccountCard(
-                      account: acc,
-                      isSelected: isSelected,
-                      onTap: () => setState(() {
-                        _selectedAccountId = isSelected ? null : acc.id;
-                      }),
-                      onEdit: () =>
-                          _showAddAccountDialog(context, accounts, existing: acc),
-                    );
-                  },
-                ),
-              ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: TextField(
                 controller: _searchCtrl,
                 decoration: InputDecoration(
@@ -175,31 +155,75 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: AppFilterChips<String>(
-                  selected: _filterKind,
-                  onSelected: (v) => setState(() => _filterKind = v),
-                  options: const [
-                    AppFilterChipOption(
-                      value: 'all',
-                      label: 'All',
-                      icon: Icons.layers_outlined,
-                    ),
-                    AppFilterChipOption(
-                      value: 'income',
-                      label: 'Income',
-                      icon: Icons.south_west,
-                    ),
-                    AppFilterChipOption(
-                      value: 'expense',
-                      label: 'Expense',
-                      icon: Icons.north_east,
-                    ),
-                    AppFilterChipOption(
-                      value: 'transfer',
-                      label: 'Transfer',
-                      icon: Icons.swap_horiz,
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      if (accounts.isNotEmpty) ...[
+                        ActionChip(
+                          avatar: Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 16,
+                            color: _selectedAccountId != null
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer
+                                : Theme.of(context).colorScheme.primary,
+                          ),
+                          label: Text(
+                            _selectedAccountId == null
+                                ? 'All Accounts'
+                                : (accountMap[_selectedAccountId]?.name ??
+                                    'Account'),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontWeight: _selectedAccountId != null
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                          backgroundColor: _selectedAccountId != null
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : null,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          onPressed: () =>
+                              _showAccountsSheet(context, accounts),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      AppFilterChips<String>(
+                        padding: EdgeInsets.zero,
+                        selected: _filterKind,
+                        onSelected: (v) => setState(() => _filterKind = v),
+                        options: const [
+                          AppFilterChipOption(
+                            value: 'all',
+                            label: 'All',
+                            icon: Icons.layers_outlined,
+                          ),
+                          AppFilterChipOption(
+                            value: 'income',
+                            label: 'Income',
+                            icon: Icons.south_west,
+                          ),
+                          AppFilterChipOption(
+                            value: 'expense',
+                            label: 'Expense',
+                            icon: Icons.north_east,
+                          ),
+                          AppFilterChipOption(
+                            value: 'transfer',
+                            label: 'Transfer',
+                            icon: Icons.swap_horiz,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -366,6 +390,113 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     }
   }
 
+  Future<void> _showAccountsSheet(
+    BuildContext context,
+    List<AccountModel> accounts,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Accounts',
+                      style: Theme.of(ctx)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _showAddAccountDialog(context, accounts);
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Account'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                selected: _selectedAccountId == null,
+                leading: const Icon(Icons.layers_outlined),
+                title: const Text('All Accounts'),
+                subtitle: Text('${accounts.length} account(s)'),
+                trailing: _selectedAccountId == null
+                    ? const Icon(Icons.check, size: 20)
+                    : null,
+                onTap: () {
+                  setState(() => _selectedAccountId = null);
+                  Navigator.pop(ctx);
+                },
+              ),
+              const Divider(height: 8),
+              for (final acc in accounts)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  selected: _selectedAccountId == acc.id,
+                  leading: Icon(
+                    acc.isCreditCard
+                        ? Icons.credit_card
+                        : Icons.account_balance_wallet_outlined,
+                  ),
+                  title: Text(
+                    acc.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    CurrencyFormatter.format(acc.balance),
+                    style: AppTheme.tabularNumber.copyWith(
+                      color: acc.balance < 0 ? AppColors.expense : null,
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_selectedAccountId == acc.id)
+                        const Icon(Icons.check, size: 18),
+                      IconButton(
+                        tooltip: 'Edit / Delete Account',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showAddAccountDialog(
+                            context,
+                            accounts,
+                            existing: acc,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    setState(() => _selectedAccountId = acc.id);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showAddAccountDialog(
     BuildContext context,
     List<AccountModel> existingAccounts, {
@@ -375,6 +506,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final balanceCtrl = TextEditingController(
       text: (existing?.balance ?? 0).toStringAsFixed(2),
+    );
+    final limitCtrl = TextEditingController(
+      text: existing?.creditLimit != null
+          ? existing!.creditLimit!.toStringAsFixed(0)
+          : '',
+    );
+    final billingDayCtrl = TextEditingController(
+      text: (existing?.billingDay ?? 22).toString(),
+    );
+    final dueDayCtrl = TextEditingController(
+      text: (existing?.dueDay ?? 12).toString(),
     );
     String type = existing?.type ?? 'bank';
     bool saving = false;
@@ -442,6 +584,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         value: 'broker',
                         child: Text('Broker / Demat'),
                       ),
+                      DropdownMenuItem(
+                        value: 'credit_card',
+                        child: Text('Credit Card'),
+                      ),
                       DropdownMenuItem(value: 'other', child: Text('Other')),
                     ],
                     onChanged: (v) => setDialogState(() => type = v ?? 'bank'),
@@ -462,6 +608,58 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       existing == null ? 'Opening balance' : 'Balance',
                     ),
                   ),
+                  if (type == 'credit_card') ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: limitCtrl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [decimalInputFormatter(decimals: 2)],
+                      decoration:
+                          requiredInputDecoration('Credit Card Limit (₹)'),
+                      validator: (v) => type == 'credit_card'
+                          ? validatePositiveNumber(v, 'Credit limit')
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: billingDayCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                requiredInputDecoration('Billing Day (1-28)'),
+                            validator: (v) {
+                              if (type != 'credit_card') return null;
+                              final n = int.tryParse(v ?? '');
+                              if (n == null || n < 1 || n > 28) {
+                                return 'Enter 1-28';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: dueDayCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                requiredInputDecoration('Due Day (1-28)'),
+                            validator: (v) {
+                              if (type != 'credit_card') return null;
+                              final n = int.tryParse(v ?? '');
+                              if (n == null || n < 1 || n > 28) {
+                                return 'Enter 1-28';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: saving
@@ -472,6 +670,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             }
                             setDialogState(() => saving = true);
                             try {
+                              final creditLimit = type == 'credit_card'
+                                  ? double.tryParse(limitCtrl.text.trim())
+                                  : null;
+                              final billingDay = type == 'credit_card'
+                                  ? int.tryParse(billingDayCtrl.text.trim())
+                                  : null;
+                              final dueDay = type == 'credit_card'
+                                  ? int.tryParse(dueDayCtrl.text.trim())
+                                  : null;
                               if (existing == null) {
                                 final balance =
                                     double.tryParse(balanceCtrl.text) ?? 0;
@@ -481,6 +688,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                       name: nameCtrl.text,
                                       type: type,
                                       initialBalance: balance,
+                                      creditLimit: creditLimit,
+                                      billingDay: billingDay,
+                                      dueDay: dueDay,
                                     );
                               } else {
                                 final balance =
@@ -493,6 +703,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                       name: nameCtrl.text,
                                       type: type,
                                       balance: balance,
+                                      creditLimit: creditLimit,
+                                      billingDay: billingDay,
+                                      dueDay: dueDay,
                                     );
                               }
                               ref.invalidate(accountsProvider);
@@ -545,19 +758,222 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                 if (!ctx.mounted) return;
                                 setDialogState(() => saving = false);
 
+                                final allTx =
+                                    ref.read(transactionsProvider).valueOrNull ??
+                                        const [];
+                                final allCats =
+                                    ref.read(categoriesProvider).valueOrNull ??
+                                        const [];
+                                final allLedgers =
+                                    ref.read(personLedgersProvider).valueOrNull ??
+                                        const [];
+                                final allInv = ref
+                                        .read(investmentSummariesProvider)
+                                        .valueOrNull ??
+                                    const [];
+                                final catMap = {
+                                  for (final c in allCats) c.id: c.name,
+                                };
+
+                                final linkedTx = allTx
+                                    .where(
+                                      (t) =>
+                                          t.accountId == existing.id ||
+                                          t.transferToAccountId == existing.id,
+                                    )
+                                    .toList();
+                                final linkedLedgers = allLedgers
+                                    .where((l) => l.accountId == existing.id)
+                                    .toList();
+                                final linkedInvLots = <({String label, int lots})>[];
+                                var invLotTotal = 0;
+                                for (final s in allInv) {
+                                  final c = s.lots
+                                      .where((l) => l.accountId == existing.id)
+                                      .length;
+                                  if (c > 0) {
+                                    invLotTotal += c;
+                                    linkedInvLots.add((
+                                      label: s.investment.symbol ??
+                                          s.investment.name,
+                                      lots: c,
+                                    ));
+                                  }
+                                }
+                                final shownCount = linkedTx.length +
+                                    linkedLedgers.length +
+                                    invLotTotal;
+                                final otherCount =
+                                    (count - shownCount).clamp(0, count);
+
                                 final confirmed = await showDialog<bool>(
                                   context: ctx,
                                   builder: (dCtx) => AlertDialog(
                                     title: Text(
                                       count > 0
-                                          ? 'Account In Use'
+                                          ? 'Account In Use ($count)'
                                           : 'Delete Account?',
                                     ),
-                                    content: Text(
-                                      count > 0
-                                          ? '"${existing.name}" is used in $count record(s) (transactions, ledger, or investments).\n\nAre you sure you want to delete this account and its linked records?'
-                                          : 'Delete "${existing.name}"?',
-                                    ),
+                                    content: count == 0
+                                        ? Text('Delete "${existing.name}"?')
+                                        : SizedBox(
+                                            width: double.maxFinite,
+                                            child: SingleChildScrollView(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '"${existing.name}" is used in the following record(s). Tap any transaction to edit its account, or delete all:',
+                                                    style: Theme.of(dCtx)
+                                                        .textTheme
+                                                        .bodySmall,
+                                                  ),
+                                                  if (linkedTx.isNotEmpty) ...[
+                                                    const SizedBox(height: 12),
+                                                    Text(
+                                                      'Cashflow (${linkedTx.length})',
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    for (final tx in linkedTx)
+                                                      ListTile(
+                                                        dense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                        title: Text(
+                                                          '${tx.kind.toUpperCase()} • ${CurrencyFormatter.format(tx.amount)}',
+                                                          style: const TextStyle(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            fontSize: 13,
+                                                          ),
+                                                        ),
+                                                        subtitle: Text(
+                                                          [
+                                                            if (tx.kind !=
+                                                                'transfer')
+                                                              catMap[tx.categoryId] ??
+                                                                  'Other',
+                                                            DateFormat(
+                                                              'dd MMM yyyy',
+                                                            ).format(
+                                                              tx.occurredAt,
+                                                            ),
+                                                            if (tx.note != null &&
+                                                                tx.note!
+                                                                    .isNotEmpty)
+                                                              tx.note!,
+                                                          ].join(' • '),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                        trailing: const Icon(
+                                                          Icons.edit_outlined,
+                                                          size: 16,
+                                                        ),
+                                                        onTap: () {
+                                                          Navigator.pop(
+                                                            dCtx,
+                                                            false,
+                                                          );
+                                                          Navigator.pop(ctx);
+                                                          Navigator.of(
+                                                            context,
+                                                            rootNavigator: true,
+                                                          ).push(
+                                                            MaterialPageRoute<
+                                                                void>(
+                                                              builder: (_) =>
+                                                                  TransactionFormScreen(
+                                                                accounts:
+                                                                    existingAccounts,
+                                                                categories:
+                                                                    allCats,
+                                                                existingTx: tx,
+                                                              ),
+                                                            ),
+                                                          );
+                                                        },
+                                                      ),
+                                                  ],
+                                                  if (linkedLedgers
+                                                      .isNotEmpty) ...[
+                                                    const SizedBox(height: 10),
+                                                    Text(
+                                                      'People Ledger (${linkedLedgers.length})',
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    for (final l
+                                                        in linkedLedgers)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          vertical: 3,
+                                                        ),
+                                                        child: Text(
+                                                          '• ${l.isHoldingForThem ? 'To Pay' : 'To Receive'} • ${l.personName} • ${CurrencyFormatter.format(l.principalAmount)}',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 12.5,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                  if (linkedInvLots
+                                                      .isNotEmpty) ...[
+                                                    const SizedBox(height: 10),
+                                                    Text(
+                                                      'Investments ($invLotTotal lot${invLotTotal == 1 ? '' : 's'})',
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    for (final item
+                                                        in linkedInvLots)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          vertical: 2,
+                                                        ),
+                                                        child: Text(
+                                                          '• ${item.label} (${item.lots} lot${item.lots == 1 ? '' : 's'})',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 12.5,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                  if (otherCount > 0) ...[
+                                                    const SizedBox(height: 10),
+                                                    Text(
+                                                      'Other linked records (ledger payments / trips): $otherCount',
+                                                      style: Theme.of(dCtx)
+                                                          .textTheme
+                                                          .bodySmall,
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ),
                                     actions: [
                                       TextButton(
                                         onPressed: () =>
@@ -618,6 +1034,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     Future<void>.delayed(const Duration(milliseconds: 300), () {
       nameCtrl.dispose();
       balanceCtrl.dispose();
+      limitCtrl.dispose();
+      billingDayCtrl.dispose();
+      dueDayCtrl.dispose();
     });
   }
 
