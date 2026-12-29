@@ -1157,8 +1157,16 @@ class _LedgerCard extends ConsumerWidget {
               )
             else
               Chip(
-                label: const Text('Settled'),
-                backgroundColor: Colors.green.shade50,
+                label: const Text(
+                  'Settled',
+                  style: TextStyle(
+                    color: AppColors.income,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+                side: BorderSide(color: AppColors.income.withValues(alpha: 0.4)),
+                backgroundColor: AppColors.income.withValues(alpha: 0.14),
               ),
             const SizedBox(width: 4),
             const Icon(Icons.expand_more, size: 20),
@@ -1185,6 +1193,58 @@ class _LedgerCard extends ConsumerWidget {
                 onPressed: onCopyReminder,
                 icon: const Icon(Icons.copy_outlined, size: 16),
                 label: const Text('Copy Reminder'),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.expense,
+                ),
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete Entry?'),
+                      content: Text(
+                        'Delete "${ledger.personName}" (${CurrencyFormatter.format(ledger.principalAmount)}) and reverse all linked account balance changes?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.expense,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
+                  try {
+                    await ref
+                        .read(personLedgerRepositoryProvider)
+                        .deleteLedger(ledger);
+                    ref.invalidate(accountsProvider);
+                    ref.invalidate(personLedgersProvider);
+                    ref.invalidate(personLedgerPaymentsProvider(ledger.id));
+                    if (context.mounted) {
+                      showAppSnackBar(context, 'Entry deleted');
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      showAppSnackBar(
+                        context,
+                        friendlyErrorMessage(e),
+                        isError: true,
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.delete_outline, size: 16),
+                label: const Text('Delete'),
               ),
             ],
           ),

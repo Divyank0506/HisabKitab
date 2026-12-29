@@ -33,6 +33,199 @@ class CreditCardsScreen extends ConsumerWidget {
     return target.difference(today).inDays;
   }
 
+  String _ordinal(int day) {
+    if (day >= 11 && day <= 13) return '${day}th';
+    switch (day % 10) {
+      case 1:
+        return '${day}st';
+      case 2:
+        return '${day}nd';
+      case 3:
+        return '${day}rd';
+      default:
+        return '${day}th';
+    }
+  }
+
+  Future<void> _confirmDeleteCard(
+    BuildContext context,
+    WidgetRef ref,
+    AccountModel card,
+  ) async {
+    try {
+      final repo = ref.read(accountsRepositoryProvider);
+      final count = await repo.getAccountUsageCount(card.id);
+      if (!context.mounted) return;
+
+      final allAccounts = ref.read(accountsProvider).valueOrNull ?? const [];
+      final allTx = ref.read(transactionsProvider).valueOrNull ?? const [];
+      final allCats = ref.read(categoriesProvider).valueOrNull ?? const [];
+      final allLedgers = ref.read(personLedgersProvider).valueOrNull ?? const [];
+      final allEmis = ref.read(creditCardEmisProvider).valueOrNull ?? const [];
+      final catMap = {for (final c in allCats) c.id: c.name};
+
+      final linkedTx = allTx
+          .where(
+            (t) => t.accountId == card.id || t.transferToAccountId == card.id,
+          )
+          .toList();
+      final linkedLedgers =
+          allLedgers.where((l) => l.accountId == card.id).toList();
+      final linkedEmis = allEmis.where((e) => e.accountId == card.id).toList();
+      final shownCount = linkedTx.length + linkedLedgers.length;
+      final otherCount = (count - shownCount).clamp(0, count);
+      final totalDisplay = count + linkedEmis.length;
+
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            totalDisplay > 0
+                ? 'Delete Card In Use ($totalDisplay)?'
+                : 'Delete Card?',
+          ),
+          content: totalDisplay == 0
+              ? Text('Delete "${card.name}"?')
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '"${card.name}" is used in these records. Tap any transaction to change its account, or delete all:',
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                        if (linkedTx.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Cashflow (${linkedTx.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          for (final tx in linkedTx)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                '${tx.kind.toUpperCase()} • ${CurrencyFormatter.format(tx.amount)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (tx.kind != 'transfer')
+                                    catMap[tx.categoryId] ?? 'Other',
+                                  DateFormat('dd MMM yyyy')
+                                      .format(tx.occurredAt),
+                                  if (tx.note != null && tx.note!.isNotEmpty)
+                                    tx.note!,
+                                ].join(' • '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(
+                                Icons.edit_outlined,
+                                size: 16,
+                              ),
+                              onTap: () {
+                                Navigator.pop(ctx, false);
+                                Navigator.of(context, rootNavigator: true).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => TransactionFormScreen(
+                                      accounts: allAccounts,
+                                      categories: allCats,
+                                      existingTx: tx,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                        if (linkedLedgers.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'People Ledger (${linkedLedgers.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          for (final l in linkedLedgers)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                '• ${l.isHoldingForThem ? 'To Pay' : 'To Receive'} • ${l.personName} • ${CurrencyFormatter.format(l.principalAmount)} (${l.status})',
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                        ],
+                        if (linkedEmis.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'EMIs (${linkedEmis.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          for (final e in linkedEmis)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                '• ${e.title} • ${CurrencyFormatter.format(e.principalAmount)} (${e.paidMonths}/${e.tenureMonths} paid)',
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                        ],
+                        if (otherCount > 0) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Other linked records: $otherCount',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.expense,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(totalDisplay > 0 ? 'Delete All' : 'Delete'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      await repo.deleteAccount(card.id, forceDelete: count > 0);
+      ref.invalidate(accountsProvider);
+      ref.invalidate(creditCardEmisProvider);
+      ref.invalidate(transactionsProvider);
+      ref.invalidate(personLedgersProvider);
+      if (context.mounted) showAppSnackBar(context, 'Credit card deleted');
+    } catch (e) {
+      if (context.mounted) {
+        showAppSnackBar(context, friendlyErrorMessage(e), isError: true);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final allAccounts = ref.watch(accountsProvider).valueOrNull ?? const [];
@@ -100,11 +293,27 @@ class CreditCardsScreen extends ConsumerWidget {
                       // Current owed balance from card transactions (negative balance = spent)
                       final cardOwed =
                           card.balance < 0 ? -card.balance : 0.0;
-                      // Remaining principal blocked by active EMIs
-                      final emiBlocked = activeEmis.fold<double>(
-                        0,
-                        (s, e) => s + e.remainingPrincipalBlocked,
-                      );
+                      // Remaining principal blocked by active EMIs:
+                      // uses exact paid principal from manual Months schedule when present.
+                      double emiBlocked = 0;
+                      for (final e in activeEmis) {
+                        final instList = ref
+                                .watch(creditCardEmiInstallmentsProvider(e.id))
+                                .valueOrNull ??
+                            const <CreditCardEmiInstallmentModel>[];
+                        if (instList.isNotEmpty) {
+                          final paidPrincipal = instList
+                              .where((i) => i.isPaid)
+                              .fold<double>(
+                                0,
+                                (s, i) => s + i.principalAmount,
+                              );
+                          emiBlocked += (e.principalAmount - paidPrincipal)
+                              .clamp(0.0, e.principalAmount);
+                        } else {
+                          emiBlocked += e.remainingPrincipalBlocked;
+                        }
+                      }
                       final usedLimit = cardOwed + emiBlocked;
                       final totalLimit = card.creditLimit ?? 0;
                       final availableLimit = totalLimit > 0
@@ -177,13 +386,23 @@ class CreditCardsScreen extends ConsumerWidget {
                                                   fontWeight: FontWeight.w700),
                                         ),
                                         Text(
-                                          'Bill: ${billingDay}th • Due: ${dueDay}th ($daysToDue days left)',
+                                          'Bill: ${_ordinal(billingDay)} • Due: ${_ordinal(dueDay)} ($daysToDue days left)',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall,
                                         ),
                                       ],
                                     ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Card',
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                      color: AppColors.expense,
+                                    ),
+                                    onPressed: () =>
+                                        _confirmDeleteCard(context, ref, card),
                                   ),
                                   FilledButton.tonal(
                                     onPressed: () {
@@ -729,7 +948,7 @@ class _BillRow extends StatelessWidget {
   }
 }
 
-class _EmiTile extends StatelessWidget {
+class _EmiTile extends ConsumerStatefulWidget {
   const _EmiTile({
     required this.emi,
     this.onMarkPaid,
@@ -741,13 +960,316 @@ class _EmiTile extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
+  ConsumerState<_EmiTile> createState() => _EmiTileState();
+}
+
+class _EmiTileState extends ConsumerState<_EmiTile> {
+  bool _expanded = false;
+
+  Future<void> _showInstallmentSheet(
+    BuildContext context,
+    int nextMonth, {
+    CreditCardEmiInstallmentModel? editing,
+  }) async {
+    final formKey = GlobalKey<FormState>();
+    final monthCtrl = TextEditingController(
+      text: (editing?.monthNumber ?? nextMonth).toString(),
+    );
+    final principalCtrl = TextEditingController(
+      text: editing != null ? editing.principalAmount.toStringAsFixed(2) : '',
+    );
+    final interestCtrl = TextEditingController(
+      text: editing != null ? editing.interestAmount.toStringAsFixed(2) : '0',
+    );
+    final gstCtrl = TextEditingController(
+      text: editing != null ? editing.gstAmount.toStringAsFixed(2) : '0',
+    );
+    final feesCtrl = TextEditingController(
+      text: editing != null ? editing.otherFees.toStringAsFixed(2) : '0',
+    );
+    final noteCtrl = TextEditingController(text: editing?.note ?? '');
+    DateTime dueDate = editing?.dueDate ??
+        DateTime(
+          widget.emi.startDate.year,
+          widget.emi.startDate.month + (nextMonth - 1),
+          widget.emi.startDate.day,
+        );
+    bool saving = false;
+
+    double calcTotal() =>
+        (double.tryParse(principalCtrl.text) ?? 0) +
+        (double.tryParse(interestCtrl.text) ?? 0) +
+        (double.tryParse(gstCtrl.text) ?? 0) +
+        (double.tryParse(feesCtrl.text) ?? 0);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    editing == null
+                        ? 'Add Month Installment'
+                        : 'Edit Month ${editing.monthNumber}',
+                    style: Theme.of(ctx)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: monthCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: requiredInputDecoration('Month #'),
+                          validator: (v) {
+                            final n = int.tryParse(v ?? '');
+                            if (n == null || n < 1) return 'Min 1';
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.event_outlined, size: 18),
+                          label: Text(DateFormat('dd MMM yyyy').format(dueDate)),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: dueDate,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) {
+                              setSheetState(() => dueDate = picked);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: principalCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [decimalInputFormatter(decimals: 2)],
+                          onChanged: (_) => setSheetState(() {}),
+                          decoration: requiredInputDecoration('Principal (₹)'),
+                          validator: (v) =>
+                              validateNonNegativeNumber(v, 'Principal'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: interestCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [decimalInputFormatter(decimals: 2)],
+                          onChanged: (_) => setSheetState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Interest (₹)',
+                          ),
+                          validator: (v) =>
+                              validateNonNegativeNumber(v, 'Interest'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: gstCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [decimalInputFormatter(decimals: 2)],
+                          onChanged: (_) => setSheetState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'GST (₹)',
+                          ),
+                          validator: (v) => validateNonNegativeNumber(v, 'GST'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: feesCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [decimalInputFormatter(decimals: 2)],
+                          onChanged: (_) => setSheetState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Other Fees (₹)',
+                          ),
+                          validator: (v) =>
+                              validateNonNegativeNumber(v, 'Other fees'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Note (optional)',
+                      hintText: 'e.g. Processing fee + IGST',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.investment.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Month Total: ${CurrencyFormatter.format(calcTotal())}',
+                      style: AppTheme.tabularNumber.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.investment,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (!(formKey.currentState?.validate() ??
+                                  false)) {
+                                return;
+                              }
+                              setSheetState(() => saving = true);
+                              try {
+                                await ref
+                                    .read(creditCardEmiRepositoryProvider)
+                                    .upsertInstallment(
+                                      emiId: widget.emi.id,
+                                      monthNumber:
+                                          int.parse(monthCtrl.text.trim()),
+                                      dueDate: dueDate,
+                                      principalAmount: double.tryParse(
+                                            principalCtrl.text.trim(),
+                                          ) ??
+                                          0,
+                                      interestAmount: double.tryParse(
+                                            interestCtrl.text.trim(),
+                                          ) ??
+                                          0,
+                                      gstAmount: double.tryParse(
+                                            gstCtrl.text.trim(),
+                                          ) ??
+                                          0,
+                                      otherFees: double.tryParse(
+                                            feesCtrl.text.trim(),
+                                          ) ??
+                                          0,
+                                      note: noteCtrl.text,
+                                      installmentId: editing?.id,
+                                    );
+                                ref.invalidate(
+                                  creditCardEmiInstallmentsProvider(
+                                    widget.emi.id,
+                                  ),
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) {
+                                  showAppSnackBar(
+                                    context,
+                                    editing == null
+                                        ? 'Month added'
+                                        : 'Month updated',
+                                  );
+                                }
+                              } catch (e) {
+                                setSheetState(() => saving = false);
+                                if (ctx.mounted) {
+                                  showAppSnackBar(
+                                    ctx,
+                                    friendlyErrorMessage(e),
+                                    isError: true,
+                                  );
+                                }
+                              }
+                            },
+                      child: saving
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save Month'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      monthCtrl.dispose();
+      principalCtrl.dispose();
+      interestCtrl.dispose();
+      gstCtrl.dispose();
+      feesCtrl.dispose();
+      noteCtrl.dispose();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final emi = widget.emi;
     final progress = emi.tenureMonths > 0
         ? (emi.paidMonths / emi.tenureMonths).clamp(0.0, 1.0)
         : 0.0;
     final color = emi.isActive
         ? (emi.isForFriend ? AppColors.lending : AppColors.investment)
         : AppColors.income;
+    final installments =
+        ref.watch(creditCardEmiInstallmentsProvider(emi.id)).valueOrNull ??
+            const <CreditCardEmiInstallmentModel>[];
+    final exactBlocked = installments.isNotEmpty
+        ? (emi.principalAmount -
+                installments
+                    .where((i) => i.isPaid)
+                    .fold<double>(0, (s, i) => s + i.principalAmount))
+            .clamp(0.0, emi.principalAmount)
+        : emi.remainingPrincipalBlocked;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -815,19 +1337,27 @@ class _EmiTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
             children: [
-              Expanded(
-                child: Text(
-                  emi.isActive
-                      ? 'Limit blocked: ${CurrencyFormatter.format(emi.remainingPrincipalBlocked)}'
-                      : 'Completed',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              Text(
+                emi.isActive
+                    ? 'Limit blocked: ${CurrencyFormatter.format(exactBlocked)}'
+                    : 'Completed',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (onMarkPaid != null)
+              TextButton.icon(
+                icon: Icon(
+                  _expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 16,
+                ),
+                label: const Text('Months'),
+                onPressed: () => setState(() => _expanded = !_expanded),
+              ),
+              if (widget.onMarkPaid != null)
                 TextButton(
-                  onPressed: onMarkPaid,
+                  onPressed: widget.onMarkPaid,
                   child: const Text('Mark Paid'),
                 ),
               IconButton(
@@ -837,10 +1367,118 @@ class _EmiTile extends StatelessWidget {
                   size: 18,
                   color: AppColors.expense,
                 ),
-                onPressed: onDelete,
+                onPressed: widget.onDelete,
               ),
             ],
           ),
+          if (_expanded) ...[
+            const Divider(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Manual Month-wise Schedule',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add Month'),
+                  onPressed: () {
+                    final next = installments.isEmpty
+                        ? 1
+                        : installments
+                                .map((i) => i.monthNumber)
+                                .reduce((a, b) => a > b ? a : b) +
+                            1;
+                    _showInstallmentSheet(context, next);
+                  },
+                ),
+              ],
+            ),
+            if (installments.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'No manual months added yet. Tap "Add Month" to enter exact Principal, Interest, GST & any extra fees.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              for (final inst in installments)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Checkbox(
+                    value: inst.isPaid,
+                    onChanged: (v) async {
+                      try {
+                        await ref
+                            .read(creditCardEmiRepositoryProvider)
+                            .toggleInstallmentPaid(inst.id, v ?? false);
+                        ref.invalidate(
+                          creditCardEmiInstallmentsProvider(emi.id),
+                        );
+                        ref.invalidate(creditCardEmisProvider);
+                      } catch (e) {
+                        if (mounted) {
+                          showAppSnackBar(
+                            context,
+                            friendlyErrorMessage(e),
+                            isError: true,
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  title: Text(
+                    'M${inst.monthNumber} • ${DateFormat('dd MMM yyyy').format(inst.dueDate)} • ${CurrencyFormatter.format(inst.totalAmount)}',
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      decoration:
+                          inst.isPaid ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'P ${CurrencyFormatter.format(inst.principalAmount)}'
+                    ' + I ${CurrencyFormatter.format(inst.interestAmount)}'
+                    ' + GST ${CurrencyFormatter.format(inst.gstAmount)}'
+                    '${inst.otherFees > 0 ? ' + Fee ${CurrencyFormatter.format(inst.otherFees)}' : ''}',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        onPressed: () => _showInstallmentSheet(
+                          context,
+                          inst.monthNumber,
+                          editing: inst,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: AppColors.expense,
+                        ),
+                        onPressed: () async {
+                          await ref
+                              .read(creditCardEmiRepositoryProvider)
+                              .deleteInstallment(inst.id);
+                          ref.invalidate(
+                            creditCardEmiInstallmentsProvider(emi.id),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+          ],
         ],
       ),
     );

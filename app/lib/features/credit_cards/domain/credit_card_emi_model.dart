@@ -73,3 +73,52 @@ class CreditCardEmiModel {
     );
   }
 }
+
+class CreditCardEmiInstallmentModel {
+  const CreditCardEmiInstallmentModel({
+    required this.id,
+    required this.emiId,
+    required this.monthNumber,
+    required this.dueDate,
+    required this.principalAmount,
+    required this.interestAmount,
+    required this.gstAmount,
+    required this.otherFees,
+    required this.isPaid,
+    this.paidAt,
+    this.note,
+  });
+
+  final int id;
+  final int emiId;
+  final int monthNumber;
+  final DateTime dueDate;
+  final double principalAmount;
+  final double interestAmount;
+  final double gstAmount;
+  final double otherFees;
+  final bool isPaid;
+  final DateTime? paidAt;
+  final String? note;
+
+  double get totalAmount =>
+      principalAmount + interestAmount + gstAmount + otherFees;
+
+  factory CreditCardEmiInstallmentModel.fromJson(Map<String, dynamic> json) {
+    return CreditCardEmiInstallmentModel(
+      id: (json['CreditCardEmiInstallmentID'] as num).toInt(),
+      emiId: (json['CreditCardEmiID'] as num).toInt(),
+      monthNumber: (json['MonthNumber'] as num).toInt(),
+      dueDate: DateTime.parse(json['DueDate'] as String),
+      principalAmount: (json['PrincipalAmount'] as num?)?.toDouble() ?? 0,
+      interestAmount: (json['InterestAmount'] as num?)?.toDouble() ?? 0,
+      gstAmount: (json['GstAmount'] as num?)?.toDouble() ?? 0,
+      otherFees: (json['OtherFees'] as num?)?.toDouble() ?? 0,
+      isPaid: (json['IsPaid'] as bool?) ?? false,
+      paidAt: json['PaidAt'] != null
+          ? DateTime.parse(json['PaidAt'] as String).toLocal()
+          : null,
+      note: json['Note'] as String?,
+    );
+  }
+}

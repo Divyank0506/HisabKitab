@@ -441,4 +441,43 @@ class PersonLedgerRepository {
       },
     );
   }
+
+  Future<void> deleteLedger(PersonLedgerModel ledger) async {
+    if (SupabaseConfig.demoMode) {
+      final store = _ref.read(demoStoreProvider);
+      final payments = store.ledgerPayments
+          .where((p) => p.ledgerId == ledger.id)
+          .toList();
+      double topUpTotal = 0;
+      for (final p in payments) {
+        final delta = p.isTopUp
+            ? (ledger.isHoldingForThem ? p.amount : -p.amount)
+            : (ledger.isHoldingForThem ? -p.amount : p.amount);
+        if (p.isTopUp) topUpTotal += p.amount;
+        store.adjustAccountBalance(p.accountId, -delta);
+      }
+      final basePrincipal =
+          (ledger.principalAmount - topUpTotal).clamp(0.0, ledger.principalAmount);
+      if (basePrincipal > 0) {
+        final delta =
+            ledger.isHoldingForThem ? basePrincipal : -basePrincipal;
+        store.adjustAccountBalance(ledger.accountId, -delta);
+      }
+      store.ledgerPayments.removeWhere((p) => p.ledgerId == ledger.id);
+      store.ledgers.removeWhere((l) => l.id == ledger.id);
+      return;
+    }
+    final client = _client;
+    final token = _token;
+    if (client == null || token == null) {
+      throw StateError('Sign in required.');
+    }
+    await client.rpc<bool>(
+      'PR_LDG_PersonLedger_Delete',
+      params: {
+        'p_token': token,
+        'p_personledgerid': ledger.id,
+      },
+    );
+  }
 }

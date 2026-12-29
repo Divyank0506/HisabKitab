@@ -15,6 +15,15 @@ final creditCardEmisProvider =
   return ref.read(creditCardEmiRepositoryProvider).fetchEmis();
 });
 
+final creditCardEmiInstallmentsProvider =
+    FutureProvider.family<List<CreditCardEmiInstallmentModel>, int>(
+  (ref, emiId) async {
+    return ref
+        .read(creditCardEmiRepositoryProvider)
+        .fetchInstallments(emiId);
+  },
+);
+
 class CreditCardEmiRepository {
   CreditCardEmiRepository(this._ref);
 
@@ -105,6 +114,93 @@ class CreditCardEmiRepository {
       params: {
         'p_token': token,
         'p_creditcardemiid': emiId,
+      },
+    );
+  }
+
+  Future<List<CreditCardEmiInstallmentModel>> fetchInstallments(
+    int emiId,
+  ) async {
+    if (SupabaseConfig.demoMode) return const [];
+    final client = _client;
+    final token = _token;
+    if (client == null || token == null) return const [];
+
+    final rows = await client.rpc<List<dynamic>>(
+      'PR_CRD_CreditCardEmiInstallment_SelectByEmi',
+      params: {
+        'p_token': token,
+        'p_creditcardemiid': emiId,
+      },
+    );
+    return rows
+        .map(
+          (e) =>
+              CreditCardEmiInstallmentModel.fromJson(e as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<int> upsertInstallment({
+    required int emiId,
+    required int monthNumber,
+    required DateTime dueDate,
+    required double principalAmount,
+    required double interestAmount,
+    required double gstAmount,
+    required double otherFees,
+    String? note,
+    int? installmentId,
+  }) async {
+    final client = _client;
+    final token = _token;
+    if (client == null || token == null) {
+      throw StateError('Sign in required.');
+    }
+    return client.rpc<int>(
+      'PR_CRD_CreditCardEmiInstallment_Upsert',
+      params: {
+        'p_token': token,
+        'p_creditcardemiid': emiId,
+        'p_monthnumber': monthNumber,
+        'p_duedate': dueDate.toIso8601String().split('T').first,
+        'p_principalamount': principalAmount,
+        'p_interestamount': interestAmount,
+        'p_gstamount': gstAmount,
+        'p_otherfees': otherFees,
+        'p_note': note?.trim(),
+        'p_installmentid': installmentId,
+      },
+    );
+  }
+
+  Future<void> toggleInstallmentPaid(int installmentId, bool isPaid) async {
+    final client = _client;
+    final token = _token;
+    if (client == null || token == null) {
+      throw StateError('Sign in required.');
+    }
+    await client.rpc<bool>(
+      'PR_CRD_CreditCardEmiInstallment_TogglePaid',
+      params: {
+        'p_token': token,
+        'p_installmentid': installmentId,
+        'p_ispaid': isPaid,
+      },
+    );
+  }
+
+  Future<void> deleteInstallment(int installmentId) async {
+    final client = _client;
+    final token = _token;
+    if (client == null || token == null) {
+      throw StateError('Sign in required.');
+    }
+    await client.rpc<bool>(
+      'PR_CRD_CreditCardEmiInstallment_Delete',
+      params: {
+        'p_token': token,
+        'p_installmentid': installmentId,
       },
     );
   }
