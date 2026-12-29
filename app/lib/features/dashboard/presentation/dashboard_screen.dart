@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../accounts/data/accounts_repository.dart';
@@ -236,6 +237,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   showAppearanceSheet(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.system_update_outlined),
+                title: const Text('Check for Update'),
+                subtitle: const Text('Version v$kAppVersion'),
+                onTap: () {
+                  Navigator.pop(context);
+                  AppUpdateService.checkAndShowDialog(context);
                 },
               ),
               const Spacer(),
