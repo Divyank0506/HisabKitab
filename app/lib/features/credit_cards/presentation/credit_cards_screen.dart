@@ -995,6 +995,7 @@ class _EmiTileState extends ConsumerState<_EmiTile> {
           widget.emi.startDate.day,
         );
     bool saving = false;
+    String? inlineError;
 
     double calcTotal() =>
         (double.tryParse(principalCtrl.text) ?? 0) +
@@ -1160,6 +1161,26 @@ class _EmiTileState extends ConsumerState<_EmiTile> {
                       ),
                     ),
                   ),
+                  if (inlineError != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.expense.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.expense.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        inlineError!,
+                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              color: AppColors.expense,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 48,
@@ -1171,7 +1192,10 @@ class _EmiTileState extends ConsumerState<_EmiTile> {
                                   false)) {
                                 return;
                               }
-                              setSheetState(() => saving = true);
+                              setSheetState(() {
+                                saving = true;
+                                inlineError = null;
+                              });
                               try {
                                 await ref
                                     .read(creditCardEmiRepositoryProvider)
@@ -1214,13 +1238,11 @@ class _EmiTileState extends ConsumerState<_EmiTile> {
                                   );
                                 }
                               } catch (e) {
-                                setSheetState(() => saving = false);
                                 if (ctx.mounted) {
-                                  showAppSnackBar(
-                                    ctx,
-                                    friendlyErrorMessage(e),
-                                    isError: true,
-                                  );
+                                  setSheetState(() {
+                                    saving = false;
+                                    inlineError = friendlyErrorMessage(e);
+                                  });
                                 }
                               }
                             },

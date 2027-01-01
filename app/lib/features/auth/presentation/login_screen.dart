@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,13 +31,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
 
   @override
-    void initState() {
-      if(kDebugMode) {
-        _usernameCtrl.text = "DU0506";
-        _passwordCtrl.text = "Divyank@6203";
-      }
-
-    }
+  void initState() {
+    super.initState();
+  }
 
   @override
   void dispose() {

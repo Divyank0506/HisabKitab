@@ -11,7 +11,11 @@ import 'features/auth/data/auth_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ReminderService.instance.init();
+  try {
+    await ReminderService.instance.init();
+  } catch (e) {
+    debugPrint('ReminderService init skipped: $e');
+  }
 
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(
@@ -21,8 +25,16 @@ Future<void> main() async {
   }
 
   final container = ProviderContainer();
-  await restoreThemePreferences(container);
-  await container.read(authSessionProvider.notifier).restoreSession();
+  try {
+    await restoreThemePreferences(container);
+  } catch (e) {
+    debugPrint('Theme restore skipped: $e');
+  }
+  try {
+    await container.read(authSessionProvider.notifier).restoreSession();
+  } catch (e) {
+    debugPrint('Session restore skipped: $e');
+  }
 
   runApp(
     UncontrolledProviderScope(
