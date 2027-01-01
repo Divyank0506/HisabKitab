@@ -6,7 +6,7 @@ import '../config/supabase_config.dart';
 import '../utils/form_helpers.dart';
 
 /// Keep this synced with `version:` in `pubspec.yaml`.
-const String kAppVersion = '1.0.1';
+const String kAppVersion = '1.0.2';
 
 class AppUpdateInfo {
   const AppUpdateInfo({

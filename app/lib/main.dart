@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/router/app_router.dart';
+import 'core/services/app_lock_service.dart';
 import 'core/services/reminder_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_repository.dart';
@@ -47,6 +48,7 @@ class MoneyManagerApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(accentColor),
       themeMode: themeMode,
       routerConfig: router,
+      builder: (_, child) => AppLockGate(child: child ?? const SizedBox()),
     );
   }
 }

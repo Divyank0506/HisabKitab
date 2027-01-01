@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../../core/services/app_lock_service.dart';
 import '../../../core/services/app_update_service.dart';
+import '../../../core/services/home_widget_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../accounts/data/accounts_repository.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/presentation/profile_screen.dart';
+import '../../budgets/presentation/budgets_screen.dart';
 import '../../investments/data/investments_repository.dart';
 import '../../person_ledger/data/person_ledger_repository.dart';
 import '../../reminders/presentation/reminders_screen.dart';
@@ -40,6 +45,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _shiftMonth(int delta) {
+    HapticFeedback.selectionClick();
     setState(() {
       _selectedMonth = DateTime(
         _selectedMonth.year,
@@ -59,12 +65,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(accountsProvider).valueOrNull ?? const [];
-    final transactions = ref.watch(transactionsProvider).valueOrNull ?? const [];
-    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
-    final ledgers = ref.watch(personLedgersProvider).valueOrNull ?? const [];
-    final portfolio = ref.watch(investmentSummariesProvider).valueOrNull ?? const [];
-    final trips = ref.watch(tripsProvider).valueOrNull ?? const [];
+    final accountsAsync = ref.watch(accountsProvider);
+    final transactionsAsync = ref.watch(transactionsProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final ledgersAsync = ref.watch(personLedgersProvider);
+    final portfolioAsync = ref.watch(investmentSummariesProvider);
+    final tripsAsync = ref.watch(tripsProvider);
+
+    final isInitialLoading =
+        (accountsAsync.isLoading && !accountsAsync.hasValue) ||
+        (transactionsAsync.isLoading && !transactionsAsync.hasValue) ||
+        (ledgersAsync.isLoading && !ledgersAsync.hasValue) ||
+        (portfolioAsync.isLoading && !portfolioAsync.hasValue);
+
+    final accounts = accountsAsync.valueOrNull ?? const [];
+    final transactions = transactionsAsync.valueOrNull ?? const [];
+    final categories = categoriesAsync.valueOrNull ?? const [];
+    final ledgers = ledgersAsync.valueOrNull ?? const [];
+    final portfolio = portfolioAsync.valueOrNull ?? const [];
+    final trips = tripsAsync.valueOrNull ?? const [];
     final hideBalances = ref.watch(hideBalancesProvider);
 
     final categoryMap = {for (final c in categories) c.id: c.name};
@@ -94,6 +113,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final monthlyExpense = monthTx
         .where((t) => t.kind == 'expense')
         .fold<double>(0, (sum, t) => sum + t.amount);
+    if (!isInitialLoading) {
+      HomeWidgetService.updateSummary(
+        netWorth: netWorth,
+        cashAndBank: totalBalance,
+        monthlyIncome: monthlyIncome,
+        monthlyExpense: monthlyExpense,
+        hideBalances: hideBalances,
+      );
+    }
     final savingsRate = monthlyIncome > 0
         ? (((monthlyIncome - monthlyExpense) / monthlyIncome) * 100)
             .clamp(-999, 100)
@@ -218,6 +246,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.savings_outlined),
+                title: const Text('Budgets & Recurring'),
+                subtitle: const Text('Category limits & 1-tap bills'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const BudgetsAndRecurringScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('App Lock'),
+                subtitle: Text(
+                  ref.watch(appLockProvider).isEnabled
+                      ? 'PIN protection ON'
+                      : 'Set 4-digit PIN',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  showAppLockSettingsDialog(context, ref);
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Reminders'),
                 subtitle: const Text('Daily & weekly alerts'),
@@ -331,9 +385,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _refreshAll,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
+        child: isInitialLoading
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: const [AppDashboardSkeleton()],
+              )
+            : AppFadeSlideIn(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                  children: [
             if (!SupabaseConfig.isConfigured && !SupabaseConfig.demoMode) ...[
               Card(
                 color: Colors.amber.shade50,
@@ -702,6 +762,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
           ],
         ),
+              ),
       ),
     );
   }

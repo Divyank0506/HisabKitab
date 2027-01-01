@@ -15,6 +15,18 @@ import '../../features/trips/presentation/trip_detail_screen.dart';
 import '../../features/trips/presentation/trips_screen.dart';
 import '../config/supabase_config.dart';
 
+Page<void> _fadeTabPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (_, animation, __, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(authSessionProvider);
 
@@ -40,32 +52,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/dashboard',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: DashboardScreen(),
+            pageBuilder: (context, state) => _fadeTabPage(
+              state,
+              const DashboardScreen(),
             ),
           ),
           GoRoute(
             path: '/transactions',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: TransactionsScreen(),
+            pageBuilder: (context, state) => _fadeTabPage(
+              state,
+              const TransactionsScreen(),
             ),
           ),
           GoRoute(
             path: '/investments',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: InvestmentsScreen(),
+            pageBuilder: (context, state) => _fadeTabPage(
+              state,
+              const InvestmentsScreen(),
             ),
           ),
           GoRoute(
             path: '/ledger',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: PersonLedgerScreen(),
+            pageBuilder: (context, state) => _fadeTabPage(
+              state,
+              const PersonLedgerScreen(),
             ),
           ),
           GoRoute(
             path: '/stats',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: StatsScreen(),
+            pageBuilder: (context, state) => _fadeTabPage(
+              state,
+              const StatsScreen(),
             ),
           ),
         ],

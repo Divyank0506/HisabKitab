@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppFilterChipOption<T> {
   const AppFilterChipOption({
@@ -75,7 +76,10 @@ class AppFilterChips<T> extends StatelessWidget {
       selected: isSelected,
       selectedColor: scheme.primaryContainer,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      onSelected: (_) => onSelected(option.value),
+      onSelected: (_) {
+        HapticFeedback.selectionClick();
+        onSelected(option.value);
+      },
     );
   }
 }

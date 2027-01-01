@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/form_helpers.dart';
 import '../../../core/widgets/app_filter_chips.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../accounts/data/accounts_repository.dart';
 import '../../investments/data/investments_repository.dart';
 import '../../person_ledger/data/person_ledger_repository.dart';
@@ -82,13 +85,22 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(accountsProvider).valueOrNull ?? const [];
-    final transactions =
-        ref.watch(transactionsProvider).valueOrNull ?? const [];
+    final accountsAsync = ref.watch(accountsProvider);
+    final transactionsAsync = ref.watch(transactionsProvider);
+    final portfolioAsync = ref.watch(investmentSummariesProvider);
+    final ledgersAsync = ref.watch(personLedgersProvider);
+
+    final isInitialLoading =
+        (accountsAsync.isLoading && !accountsAsync.hasValue) ||
+        (transactionsAsync.isLoading && !transactionsAsync.hasValue) ||
+        (portfolioAsync.isLoading && !portfolioAsync.hasValue) ||
+        (ledgersAsync.isLoading && !ledgersAsync.hasValue);
+
+    final accounts = accountsAsync.valueOrNull ?? const [];
+    final transactions = transactionsAsync.valueOrNull ?? const [];
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
-    final portfolio =
-        ref.watch(investmentSummariesProvider).valueOrNull ?? const [];
-    final ledgers = ref.watch(personLedgersProvider).valueOrNull ?? const [];
+    final portfolio = portfolioAsync.valueOrNull ?? const [];
+    final ledgers = ledgersAsync.valueOrNull ?? const [];
     final trips = ref.watch(tripsProvider).valueOrNull ?? const [];
     final hidden = ref.watch(hideBalancesProvider);
     final accent = ref.watch(accentColorProvider);
@@ -198,12 +210,54 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(title: const Text('Statistics')),
+      appBar: AppBar(
+        title: const Text('Statistics'),
+        actions: [
+          IconButton(
+            tooltip: 'Copy Monthly Report',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () async {
+              final buffer = StringBuffer()
+                ..writeln('HisabKitab Summary (${_range.label})')
+                ..writeln('----------------------------')
+                ..writeln('Income     : ${CurrencyFormatter.format(rangeIncome)}')
+                ..writeln('Expense    : ${CurrencyFormatter.format(rangeExpense)}')
+                ..writeln('Net Savings: ${CurrencyFormatter.format(netSavings)} (${savingsRate.toStringAsFixed(1)}%)')
+                ..writeln('Net Worth  : ${CurrencyFormatter.format(netWorth)}')
+                ..writeln('Cash & Bank: ${CurrencyFormatter.format(totalCash)}')
+                ..writeln('Investments: ${CurrencyFormatter.format(totalInvCurrent)}')
+                ..writeln('To Pay     : ${CurrencyFormatter.format(totalHolding)}')
+                ..writeln('To Receive : ${CurrencyFormatter.format(totalLent)}');
+              if (topExp.isNotEmpty) {
+                buffer.writeln('\nTop Expenses:');
+                for (final e in topExp.take(5)) {
+                  buffer.writeln(
+                    '- ${e.key}: ${CurrencyFormatter.format(e.value)}',
+                  );
+                }
+              }
+              await Clipboard.setData(ClipboardData(text: buffer.toString()));
+              if (context.mounted) {
+                showAppSnackBar(
+                  context,
+                  'Report copied! Paste in WhatsApp / Email / Notes.',
+                );
+              }
+            },
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
+        child: isInitialLoading
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: const [AppStatsSkeleton()],
+              )
+            : AppFadeSlideIn(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
             // Range selector
             AppFilterChips<_StatsRange>(
               padding: EdgeInsets.zero,
@@ -582,6 +636,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
           ],
         ),
+              ),
       ),
     );
   }
