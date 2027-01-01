@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/supabase_config.dart';
 import '../utils/form_helpers.dart';
 
 /// Keep this synced with `version:` in `pubspec.yaml`.
-const String kAppVersion = '1.0.2';
+const String kAppVersion = '1.0.3';
 
 class AppUpdateInfo {
   const AppUpdateInfo({
@@ -108,16 +108,23 @@ class AppUpdateService {
             ),
             if (info.apkUrl.isNotEmpty)
               FilledButton.icon(
-                icon: const Icon(Icons.copy, size: 16),
-                label: const Text('Copy APK Link'),
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Update Now'),
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: info.apkUrl));
+                  final uri = Uri.tryParse(info.apkUrl);
                   if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    showAppSnackBar(
-                      context,
-                      'APK link copied! Paste in Chrome to download & install.',
+                  if (uri != null) {
+                    final opened = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
                     );
+                    if (!opened && context.mounted) {
+                      showAppSnackBar(
+                        context,
+                        'Could not open download link.',
+                        isError: true,
+                      );
+                    }
                   }
                 },
               ),

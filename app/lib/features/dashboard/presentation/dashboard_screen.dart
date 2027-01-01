@@ -114,13 +114,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         .where((t) => t.kind == 'expense')
         .fold<double>(0, (sum, t) => sum + t.amount);
     if (!isInitialLoading) {
-      HomeWidgetService.updateSummary(
-        netWorth: netWorth,
-        cashAndBank: totalBalance,
-        monthlyIncome: monthlyIncome,
-        monthlyExpense: monthlyExpense,
-        hideBalances: hideBalances,
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        HomeWidgetService.updateSummary(
+          netWorth: netWorth,
+          cashAndBank: totalBalance,
+          monthlyIncome: monthlyIncome,
+          monthlyExpense: monthlyExpense,
+          hideBalances: hideBalances,
+        );
+      });
     }
     final savingsRate = monthlyIncome > 0
         ? (((monthlyIncome - monthlyExpense) / monthlyIncome) * 100)
