@@ -215,96 +215,101 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              if (session != null)
-                ListTile(
-                  leading: const Icon(Icons.person_outline),
-                  title: const Text('Edit Profile'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ProfileScreen(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 8),
+                  children: [
+                    if (session != null)
+                      ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: const Text('Edit Profile'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ProfileScreen(),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
-              ListTile(
-                leading: const Icon(Icons.credit_card_outlined),
-                title: const Text('Credit Cards & EMIs'),
-                subtitle: const Text('Limits, billing dates & EMIs'),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push('/credit-cards');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.flight_takeoff_outlined),
-                title: const Text('Trips'),
-                subtitle: const Text('Group trips & split expenses'),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push('/trips');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.savings_outlined),
-                title: const Text('Budgets & Recurring'),
-                subtitle: const Text('Category limits & 1-tap bills'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const BudgetsAndRecurringScreen(),
+                    ListTile(
+                      leading: const Icon(Icons.credit_card_outlined),
+                      title: const Text('Credit Cards & EMIs'),
+                      subtitle: const Text('Limits, billing dates & EMIs'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/credit-cards');
+                      },
                     ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: const Text('App Lock'),
-                subtitle: Text(
-                  ref.watch(appLockProvider).isEnabled
-                      ? 'PIN protection ON'
-                      : 'Set 4-digit PIN',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  showAppLockSettingsDialog(context, ref);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Reminders'),
-                subtitle: const Text('Daily & weekly alerts'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const RemindersScreen(),
+                    ListTile(
+                      leading: const Icon(Icons.flight_takeoff_outlined),
+                      title: const Text('Trips'),
+                      subtitle: const Text('Group trips & split expenses'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/trips');
+                      },
                     ),
-                  );
-                },
+                    ListTile(
+                      leading: const Icon(Icons.savings_outlined),
+                      title: const Text('Budgets & Recurring'),
+                      subtitle: const Text('Category limits & 1-tap bills'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const BudgetsAndRecurringScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lock_outline),
+                      title: const Text('App Lock'),
+                      subtitle: Text(
+                        ref.watch(appLockProvider).isEnabled
+                            ? 'PIN protection ON'
+                            : 'Set 4-digit PIN',
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        showAppLockSettingsDialog(context, ref);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.notifications_active_outlined),
+                      title: const Text('Reminders'),
+                      subtitle: const Text('Daily & weekly alerts'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const RemindersScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.palette_outlined),
+                      title: const Text('Appearance'),
+                      subtitle: const Text('Theme & accent color'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        showAppearanceSheet(context);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.system_update_outlined),
+                      title: const Text('Check for Update'),
+                      subtitle: const Text('Version v$kAppVersion'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        AppUpdateService.checkAndShowDialog(context);
+                      },
+                    ),
+                  ],
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: const Text('Appearance'),
-                subtitle: const Text('Theme & accent color'),
-                onTap: () {
-                  Navigator.pop(context);
-                  showAppearanceSheet(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.system_update_outlined),
-                title: const Text('Check for Update'),
-                subtitle: const Text('Version v$kAppVersion'),
-                onTap: () {
-                  Navigator.pop(context);
-                  AppUpdateService.checkAndShowDialog(context);
-                },
-              ),
-              const Spacer(),
               const Divider(height: 1),
               if (session != null)
                 ListTile(
